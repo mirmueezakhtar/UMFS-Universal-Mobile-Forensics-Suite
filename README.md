@@ -11,12 +11,95 @@ untrusted device gets an accurate capability assessment instead.
 
 Version 0.3.0: Phases 1–7 implemented, including cable-only MTP media acquisition and a packaged installer (see `documentation\STATUS.md`).
 
+![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-0078D6)
+![Python](https://img.shields.io/badge/python-3.12-3776AB)
+![GUI](https://img.shields.io/badge/GUI-PySide6%20(Qt)-41CD52)
+![Tests](https://img.shields.io/badge/tests-32%20passing-brightgreen)
+
+---
+
+## How it works
+
+```mermaid
+flowchart LR
+    A[Connect phone<br/>USB] --> B[Detect & identify<br/>ADB / libimobiledevice / MTP]
+    B --> C[Record legal authorization<br/>warrant · court order · consent]
+    C --> D[Acquire<br/>Android logical · iOS backup · MTP media]
+    D --> E[Evidence vault<br/>read-only originals + SHA-256 manifest]
+    E --> F[Analyze<br/>contacts · SMS · calls · media · apps]
+    F --> G[Deleted evidence<br/>SQLite carving · history · signatures]
+    G --> H[Timeline & search]
+    H --> I[Verify integrity<br/>re-hash · custody · audit chain]
+    I --> J[Reports<br/>PDF · CSV · JSON]
+```
+
+1. **Detect.** A background monitor watches USB. Android phones are found with `adb`, iPhones with
+   `libimobiledevice`, and phones in *File transfer* mode through Windows MTP. A phone that is plugged in but not
+   yet usable is still shown, with step-by-step guidance.
+2. **Assess.** For each device UMFS reports its authorization and lock state and which acquisition methods are
+   actually possible. It never promises what it cannot do.
+3. **Authorize.** No acquisition runs until a warrant, court order or consent reference is recorded for the case.
+4. **Acquire.** Each source (contacts, SMS, call log, every folder) is copied into the evidence vault, hashed with
+   SHA-256 and set read-only. The result of each source is logged as *success*, *partial*, *failed* or *skipped*.
+5. **Analyze.** Parsers work on copies only and fill the case database (SQLite via SQLAlchemy). Examiners browse
+   contacts, messages, call history, photos & videos, documents, app artifacts, EXIF metadata and a unified
+   timeline.
+6. **Recover.** Deleted-evidence analysis carves SQLite freelists, freeblocks and stale WAL frames, compares older
+   and newer backups of the same device, links duplicates and flags file-signature mismatches.
+7. **Verify & report.** Hashes can be re-verified at any time. Custody events and a hash-chained audit log record
+   who did what and when. Reports are produced as PDF, CSV or JSON, and each report file is hashed too.
+
+## Features
+
+| Area | What you get |
+|---|---|
+| **Devices** | Android (ADB), iPhone (pairing + `idevicebackup2`), MTP media path, multiple devices at once |
+| **Acquisition** | Android logical, live iOS backup, import of existing iTunes/Finder backups, decryption of encrypted iOS backups with the owner's password |
+| **Evidence vault** | Read-only originals, working copies, per-job `evidence_manifest.json` with SHA-256 of every file |
+| **Analysis** | Contacts, SMS/iMessage, call history, media + EXIF, documents, app artifacts, full-text search |
+| **Deleted evidence** | SQLite carving, historical comparison, duplicates, signature checks |
+| **Integrity** | Re-verification, chain of custody, tamper-evident hash-chained audit log |
+| **Security** | Login with scrypt-hashed passwords, lock-out, auto-lock, 4 roles, case-level access |
+| **Reports** | PDF (ReportLab), CSV inventory, JSON export, each hashed and logged |
+| **Distribution** | PyInstaller build + Inno Setup installer |
+
+## Project structure
+
+```
+UMFS/
+├── main.py                 # application entry point
+├── backend/
+│   ├── devices/            # USB detection: android/ (adb), ios/ (lockdown), mtp, usb_presence
+│   ├── acquisition/        # android_logical, android_mtp, ios_backup, job manager
+│   ├── evidence/           # evidence vault (hashing, read-only originals, manifests)
+│   ├── analysis/           # parsers: Android content, iOS backup + crypto, media, app artifacts
+│   ├── recovery/           # SQLite carver, file signatures, deleted-evidence engine
+│   ├── timeline/           # unified timeline builder
+│   ├── reports/            # PDF / CSV / JSON report generator
+│   ├── security/           # authentication, roles, hash-chained audit log
+│   ├── database/           # SQLAlchemy models, sessions, migrations
+│   └── core/               # config, logging, external tool discovery, time utilities
+├── desktop/                # PySide6 GUI: ui/, pages/, components/, assets/
+├── tests/                  # unit + integration tests on synthetic data only
+├── scripts/                # setup, run, test, build and tool-install PowerShell scripts
+├── installer/              # PyInstaller spec + Inno Setup script
+└── documentation/          # development status
+```
+
+## Legal & ethical use
+
+UMFS is meant for law enforcement, corporate investigators and device owners who have **lawful authority** to
+examine a device. It contains no exploits, passcode cracking, encryption bypass, rooting or jailbreaking.
+Locked or untrusted devices get an honest capability assessment, nothing more. You are responsible for following
+the laws of your jurisdiction.
+
 ---
 
 ## 1. Installation (Windows, PowerShell)
 
 ```powershell
-cd "C:\Users\<you>\Desktop\FORENSIC TOOL\UMFS"
+git clone https://github.com/<your-username>/UMFS-Universal-Mobile-Forensics-Suite.git
+cd UMFS-Universal-Mobile-Forensics-Suite
 
 # 1. Python 3.12 virtual environment + dependencies
 powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
@@ -138,7 +221,7 @@ The analysis can be re-run safely; each run replaces the previous results.
 powershell -ExecutionPolicy Bypass -File scripts\run_tests.ps1
 ```
 
-26 tests run on **synthetic** data only (`tests\fixtures\synthetic_ios_backup.py` builds a fake iOS backup with
+32 tests run on **synthetic** data only (`tests\fixtures\synthetic_ios_backup.py` builds a fake iOS backup with
 clearly fake records). They cover:
 
 * parsers: `adb devices -l`, `getprop`, `content query` (commas and newlines in bodies, refused providers),
@@ -168,7 +251,7 @@ powershell -ExecutionPolicy Bypass -File scripts\build.ps1
 
 This produces `dist\UMFS\UMFS.exe` (PyInstaller, one-folder build). Anything in `tools\` (adb,
 libimobiledevice, ExifTool) is copied next to the executable. If **Inno Setup 6** is installed
-(https://jrsoftware.org/isinfo.php), the script also compiles `dist\installer\UMFS-Setup-0.2.0.exe` from
+(https://jrsoftware.org/isinfo.php), the script also compiles `dist\installer\UMFS-Setup-<version>.exe` from
 `installer\umfs.iss`. Uninstalling leaves case data in `%LOCALAPPDATA%\UMFS` untouched.
 
 ---
