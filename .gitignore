@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+build/
+dist/
+tools/platform-tools/
+tools/libimobiledevice/
+tools/exiftool/
+installer/Output/
+*.db
+*.db-wal
+*.db-shm
+*.log
+.env
