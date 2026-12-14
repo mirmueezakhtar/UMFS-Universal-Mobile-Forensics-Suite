@@ -98,7 +98,7 @@ the laws of your jurisdiction.
 ## 1. Installation (Windows, PowerShell)
 
 ```powershell
-git clone https://github.com/<your-username>/UMFS-Universal-Mobile-Forensics-Suite.git
+git clone https://github.com/mirmueezakhtar/UMFS-Universal-Mobile-Forensics-Suite.git
 cd UMFS-Universal-Mobile-Forensics-Suite
 
 # 1. Python 3.12 virtual environment + dependencies
